@@ -167,3 +167,29 @@ func TestLimiter_Allow(t *testing.T) {
 		})
 	}
 }
+
+func TestLimiter_AllowConcurrentRequests(t *testing.T) {
+	const limit = 5
+	const requests = 64
+	limiter := New(limit, time.Hour)
+	start := make(chan struct{})
+	results := make(chan bool, requests)
+
+	for range requests {
+		go func() {
+			<-start
+			results <- limiter.Allow("user1")
+		}()
+	}
+	close(start)
+
+	accepted := 0
+	for range requests {
+		if <-results {
+			accepted++
+		}
+	}
+	if accepted != limit {
+		t.Fatalf("accepted %d of %d concurrent requests, want %d", accepted, requests, limit)
+	}
+}
